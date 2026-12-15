@@ -37,6 +37,7 @@ Dark "mission control" look.
 
 Top to bottom:
 
+0. **Needs you card** at the very top, under the greeting. See "Needs you" below.
 1. **Header**: logo and "Agency Desk", nav pills (Overview, Clients, Ad spend, Reports, Inbox), and the Jarvis bar.
 2. **Jarvis bar**: model picker (Auto, Claude, GPT-6, Ollama local) plus a chat input. Opens a chat panel.
 3. **Greeting**: today's date, "Good morning/afternoon/evening, Matt.", and a line with counts of open tasks, reports due today and waiting emails.
@@ -57,7 +58,7 @@ Starting reports:
 - Greg Fleming MP: monthly digital report
 - Europe Gulf Forum: monthly timesheet to my boss
 
-Suggested D1 tables (adjust if you have a better idea, but tell me): `clients`, `tasks`, `reports` (with a schedule), `report_runs`, `ad_spend` (rows from imports), `imports`, `news_topics`, `news_items`, `ai_usage` (model, tokens, cost, date), `chat_messages`, `settings`.
+Suggested D1 tables (adjust if you have a better idea, but tell me): `clients`, `tasks`, `reports` (with a schedule), `report_runs`, `ad_spend` (rows from imports), `imports`, `news_topics`, `news_items`, `ai_usage` (model, tokens, cost, date), `chat_messages`, `settings`. Later: `sites`, `site_checks`, `platform_status`, `notes`, `page_rhythms`.
 
 ## Phases
 
@@ -88,6 +89,35 @@ Upload CSV exports (Google Ads, Meta, StackAdapt, whatever I give you). Map colu
 - Buttons: Draft post (Jarvis writes a bold graphic headline under 10 words plus a blurb under 40 words, stat driven, in the page's style), Save, and Read (opens the article).
 - Topic chips with Add topic, so I can add more topics later.
 - A "Run now" button for testing.
+
+#### Phase 5, part B: Site watch
+- A list of sites Matt adds, each with a name, URL and linked client. Start with: the wedding RSVP site, the Dunellan Lodge site, matthewdavenport.au and Agency Desk itself.
+- A Worker cron checks each site every 5 minutes (free tier cron). A site counts as down after two failed checks in a row.
+- Email Matt when a site goes down and again when it comes back, through Cloudflare Email Routing to his verified address.
+- Save every check in D1. Show uptime and the last outage for each site.
+
+#### Phase 5, part C: Platform status
+- Watch the official status pages of the ad platforms Matt uses, besides his own sites:
+  - Meta (metastatus.com), including Ads Reporting, Ads Delivery and Ads Creation.
+  - The Google Ads Status Dashboard feed.
+  - LinkedIn and StackAdapt, if they publish a status page or feed. Check and tell Matt what exists.
+- Read them every 15 minutes. Show any active issue with the platform, the affected part and the start time.
+- Email Matt when an issue affecting reporting or delivery starts, and when it ends.
+
+#### Phase 5, part D: Needs you card and morning digest
+- A "Needs you" card at the top of Mission Control. It shows:
+  - sites that are down
+  - active platform issues
+  - connectors that are amber or grey, each with the exact step to fix it and any expiry date
+  - post suggestions from the news radar
+  - posts due, based on a posting rhythm Matt sets for each page
+- A morning digest email at 7am Brisbane time on weekdays covering everything in the Needs you card.
+
+### Phase 5.5: Agency Desk connector (MCP server)
+- An MCP server on the same Worker so Claude, Claude Duet (it shares Claude's connectors) and Matt's ChatGPT can read clients, tasks, reports due, ad spend, news items, site status and platform status.
+- Write access stays limited to adding tasks and notes.
+- Protect it with OAuth so only Matt's account can use it.
+- Before building, check whether Matt's ChatGPT plan allows custom connectors and tell him.
 
 ### Phase 6: Inbox (later)
 Gmail and Outlook through OAuth. Show unread client emails and link them to clients. Plan this with me first.

@@ -54,7 +54,15 @@ Matt is very busy. These rules override anything older.
 
 ## Phases
 
-0 Setup. 1 Home screen with sample data. 2 Clients, tasks and reports. 3 Ad spend (CSV upload, R2). 4 Jarvis and multi model AI through OpenRouter, spend cap, `ai_usage` logging. 5 News radar (weekday cron `50 20 * * 0-4` UTC). 6 Inbox (Gmail and Outlook, plan with Matt first). 7 Phone app.
+0 Setup. 1 Home screen with sample data. 2 Clients, tasks and reports. 3 Ad spend (CSV upload, R2). 4 Jarvis and multi model AI through OpenRouter, spend cap, `ai_usage` logging. 5 News radar (weekday cron `50 20 * * 0-4` UTC), plus site watch, platform status, the Needs you card and the morning digest (see below). 5.5 Agency Desk connector (MCP server with OAuth). 6 Inbox (Gmail and Outlook, plan with Matt first). 7 Phone app.
+
+### Phase 5 extras and Phase 5.5 (agreed, full detail in the brief)
+
+- Site watch: sites Matt adds (name, URL, linked client). Start with the wedding RSVP site, the Dunellan Lodge site, matthewdavenport.au and Agency Desk. Cron every 5 minutes. Down after two failed checks in a row. Email on down and on back up through Cloudflare Email Routing to his verified address. Checks saved in D1. Show uptime and last outage per site.
+- Platform status: Meta (metastatus.com: Ads Reporting, Ads Delivery, Ads Creation), the Google Ads Status Dashboard feed, and LinkedIn and StackAdapt if they publish one (check and tell Matt). Read every 15 minutes. Show active issues with the affected part and start time. Email when a reporting or delivery issue starts and ends.
+- Needs you card at the top of Mission Control: sites down, active platform issues, amber or grey connectors (exact fix step and any expiry date), news post suggestions, posts due from a posting rhythm Matt sets per page.
+- Morning digest email at 7am Brisbane on weekdays covering everything in the Needs you card.
+- Phase 5.5: MCP server on the same Worker. Read clients, tasks, reports due, ad spend, news items, site status, platform status. Write access limited to adding tasks and notes. OAuth so only Matt's account can use it. Works for Claude, Claude Duet and ChatGPT. Check Matt's ChatGPT plan allows custom connectors before building and tell him.
 
 Status: Phases 0, 1, 1.5, 2 and 3 done. Phase 3 (ad spend) awaits Matt's check on the live site. Next is Phase 4 (Jarvis and multi model AI), once Matt says Phase 3 is good.
 
