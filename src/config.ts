@@ -55,12 +55,20 @@ export const config = {
   ollamaUrl: "http://localhost:11434",
 
   // ---- Phase 5 ----
-  // Cron times live in wrangler.jsonc (UTC). Brisbane is UTC+10 all year.
-  //   */5 * * * *     site checks
-  //   */15 * * * *    platform status
-  //   50 20 * * SUN-THU   news radar, 6:50am Brisbane on weekdays
-  //   0 21 * * SUN-THU    morning digest, 7:00am Brisbane on weekdays
-  newsCron: "50 20 * * SUN-THU",
+  // One cron trigger in wrangler.jsonc (every 5 minutes) wakes the Worker. The scheduled handler
+  // then decides what runs, using these times. Brisbane is UTC+10 all year.
+  jobs: {
+    siteEveryMinutes: 5,
+    platformEveryMinutes: 15,
+    news: { hour: 6, minute: 50, label: "6:50am" },   // weekdays, Brisbane
+    digest: { hour: 7, minute: 0, label: "7:00am" },  // weekdays, Brisbane
+    // A missed tick can still run its job for this long after the slot time.
+    catchUpMinutes: 60,
+    // A job shows as overdue after this many missed runs (every 5 and 15 minute jobs)...
+    missedRunsBeforeOverdue: 3,
+    // ...or this many minutes past the slot (news and digest).
+    overdueAfterMinutes: 30,
+  },
   // News comes from Google News RSS search, which is free and needs no key.
   newsFeed: "https://news.google.com/rss/search?hl=en-AU&gl=AU&ceid=AU:en&q=",
   newsMaxPicks: 6,

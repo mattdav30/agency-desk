@@ -3,7 +3,7 @@ import { Icon } from "../icons";
 import { useApp } from "../ctx";
 import { Card, PageHead } from "../ui";
 import { ConfirmDelete } from "../forms";
-import { api, type PlatformInfo, type Rhythm, type SiteInfo } from "../api";
+import { api, type JobInfo, type PlatformInfo, type Rhythm, type SiteInfo } from "../api";
 import { niceDate } from "../util";
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-AU", { timeZone: "Australia/Brisbane", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }) : "None");
@@ -200,11 +200,38 @@ function Rhythms() {
   );
 }
 
+function Jobs() {
+  const { notify, refreshNeeds } = useApp();
+  const [jobs, setJobs] = useState<JobInfo[]>([]);
+  const [busy, setBusy] = useState("");
+  const load = useCallback(() => api<{ jobs: JobInfo[] }>("/jobs").then((d) => setJobs(d.jobs)).catch(() => undefined), []);
+  useEffect(() => { load(); }, [load]);
+  const runNow = async (j: JobInfo) => {
+    setBusy(j.name);
+    try { const d = await api<{ jobs: JobInfo[] }>(`/jobs/${j.name}/run`, "POST"); setJobs(d.jobs); refreshNeeds(); notify(`${j.label} ran.`); }
+    catch (e) { notify((e as Error).message); }
+    setBusy("");
+  };
+  return (
+    <Card title="Background jobs" label="One trigger, every 5 minutes" tilt={false} className="full">
+      <ul className="issue-list">
+        {jobs.map((j) => (
+          <li key={j.name} className={j.overdue ? "hot" : ""}>
+            <span><strong>{j.label}</strong><span className="muted">{j.schedule}. {j.last ? `Last run ${when(j.last.at)}. ${j.last.result}` : "No run saved yet."}{j.overdue ? ` Overdue. ${j.why}` : ""}</span></span>
+            <button className="btn small" disabled={busy === j.name} onClick={() => runNow(j)}>{busy === j.name ? "Running" : "Run now"}</button>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
 export function WatchPage() {
   return (
     <>
       <PageHead label="Watch" title="Sites and platforms" lede="Your sites, the ad platforms and each page's posting rhythm. Anything that needs you appears on the Overview page and in the morning email." />
       <div className="grid">
+        <Jobs />
         <Sites />
         <Platforms />
         <Rhythms />

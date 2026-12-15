@@ -2,9 +2,10 @@ import { Hono } from "hono";
 import { config } from "../config";
 import { ads } from "./ads";
 import { ai } from "./ai";
-import { watch, runSiteChecks, runPlatformStatus } from "./watch";
-import { news, runNews } from "./news";
-import { needs, sendDigest } from "./needs";
+import { watch } from "./watch";
+import { news } from "./news";
+import { needs } from "./needs";
+import { jobs, tick } from "./jobs";
 import { CURRENCIES } from "../shared/ads";
 import { todayIn, type Frequency } from "../shared/schedule";
 import { loadReport, loadState, shapeTask, taskSql, type ReportRow, type TaskRow } from "./data";
@@ -190,6 +191,7 @@ app.route("/api", ai);
 app.route("/api", watch);
 app.route("/api", news);
 app.route("/api", needs);
+app.route("/api", jobs);
 
 app.onError((e, c) => {
   console.error(e.message);
@@ -199,12 +201,7 @@ app.onError((e, c) => {
 export default {
   fetch: app.fetch,
   // Cron times live in wrangler.jsonc. Each one runs its own job.
-  async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext) {
-    const job =
-      event.cron === "*/5 * * * *" ? runSiteChecks(env) :
-      event.cron === "*/15 * * * *" ? runPlatformStatus(env) :
-      event.cron.startsWith("50 20 ") ? runNews(env) :
-      event.cron.startsWith("0 21 ") ? sendDigest(env) : Promise.resolve();
-    ctx.waitUntil(job.catch((e) => console.error("cron", event.cron, (e as Error).message)));
+  async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(tick(env).catch((e) => console.error("tick", (e as Error).message)));
   },
 };

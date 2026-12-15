@@ -11,7 +11,7 @@ export type State = { today: string; clients: Client[]; tasks: Task[]; reports: 
 export async function api<T>(path: string, method = "GET", data?: unknown): Promise<T> {
   const res = await fetch(`/api${path}`, {
     method,
-    headers: data === undefined ? undefined : { "Content-Type": "application/json" },
+    headers: { ...(data === undefined ? {} : { "Content-Type": "application/json" }), ...(method === "POST" && path.endsWith("/run") ? { "x-agency-desk": "run" } : {}) },
     body: data === undefined ? undefined : JSON.stringify(data),
   });
   const json = await res.json().catch(() => ({}));
@@ -59,7 +59,9 @@ export type PlatformInfo = {
   key: string; name: string; page: string; checked: string | null; reachable: boolean | null; note: string;
   issues: { id: number; title: string; part: string; startedAt: string | null; endedAt: string | null; url: string | null; active: boolean }[];
 };
-export type Need = { id: string; kind: "site" | "platform" | "connector" | "news" | "post"; title: string; detail: string; fix?: string; expires?: string; link: string };
+export type Need = { id: string; kind: "site" | "platform" | "connector" | "news" | "post" | "job"; title: string; detail: string; fix?: string; expires?: string; link: string };
 export type Rhythm = { id: number; name: string; clientId: number | null; client: string; everyDays: number; lastPosted: string | null; nextDue: string; daysOver: number; due: boolean };
 export type NewsItem = { id: number; topicId: number; tag: string; source: string; publishedAt: string | null; headline: string; stat: string; idea: string | null; format: string | null; url: string | null; saved: boolean; draft: string | null; runDate: string };
 export type NewsData = { topics: { id: number; name: string }[]; items: NewsItem[]; lastRun: { at: string; saved: number; ai: boolean; note: string } | null };
+
+export type JobInfo = { name: string; label: string; schedule: string; last: { at: string; ok: boolean; ms: number; result: string } | null; overdue: boolean; why: string };

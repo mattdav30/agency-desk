@@ -4,12 +4,13 @@ import { config } from "../config";
 import { addDays, diffDays, todayIn } from "../shared/schedule";
 import { loadSites, loadPlatforms } from "./watch";
 import { mailReady, sendMail } from "./mail";
+import { loadJobs } from "./jobs";
 
 export const needs = new Hono<{ Bindings: Env }>();
 
 const bad = (c: any, message: string) => c.json({ error: message }, 400);
 
-export type Need = { id: string; kind: "site" | "platform" | "connector" | "news" | "post"; title: string; detail: string; fix?: string; expires?: string; link: string };
+export type Need = { id: string; kind: "site" | "platform" | "connector" | "news" | "post" | "job"; title: string; detail: string; fix?: string; expires?: string; link: string };
 
 const brisbane = (t: string | null) => (t ? new Date(t).toLocaleString("en-AU", { timeZone: config.timezone, day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }) : "");
 
@@ -24,7 +25,11 @@ export async function loadRhythms(db: D1Database) {
 
 export async function buildNeeds(env: Env): Promise<Need[]> {
   const out: Need[] = [];
-  const [sites, platforms, rhythms] = await Promise.all([loadSites(env.DB), loadPlatforms(env), loadRhythms(env.DB)]);
+  const [sites, platforms, rhythms, jobs] = await Promise.all([loadSites(env.DB), loadPlatforms(env), loadRhythms(env.DB), loadJobs(env)]);
+
+  for (const j of jobs.filter((x) => x.overdue)) {
+    out.push({ id: `job-${j.name}`, kind: "job", title: `${j.label} is overdue`, detail: j.why, fix: "Open Watch and press Run now on this job. If it stays overdue, check the cron trigger in the Cloudflare dashboard.", link: "watch" });
+  }
 
   for (const s of sites) {
     if (s.status === "down") out.push({ id: `site-${s.id}`, kind: "site", title: `${s.name} is down`, detail: `Down since ${brisbane(s.since)}. ${s.lastCheck?.note ?? ""}`.trim(), fix: "Open the site, then check hosting and the domain.", link: "watch" });
@@ -48,7 +53,7 @@ export async function buildNeeds(env: Env): Promise<Need[]> {
 
 export async function sendDigest(env: Env): Promise<{ sent: boolean; count: number }> {
   const items = await buildNeeds(env);
-  const groups: [string, Need["kind"]][] = [["Sites", "site"], ["Ad platforms", "platform"], ["Connectors", "connector"], ["News ideas", "news"], ["Posts due", "post"]];
+  const groups: [string, Need["kind"]][] = [["Background jobs", "job"], ["Sites", "site"], ["Ad platforms", "platform"], ["Connectors", "connector"], ["News ideas", "news"], ["Posts due", "post"]];
   const lines = [`Good morning, ${config.owner}.`, ""];
   if (!items.length) lines.push("Everything is on track. Nothing needs you today.");
   for (const [label, kind] of groups) {
