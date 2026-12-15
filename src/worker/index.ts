@@ -203,8 +203,8 @@ export default {
     const job =
       event.cron === "*/5 * * * *" ? runSiteChecks(env) :
       event.cron === "*/15 * * * *" ? runPlatformStatus(env) :
-      event.cron === config.newsCron ? runNews(env) :
-      event.cron === "0 21 * * 0-4" ? sendDigest(env) : Promise.resolve();
+      event.cron.startsWith("50 20 ") ? runNews(env) :
+      event.cron.startsWith("0 21 ") ? sendDigest(env) : Promise.resolve();
     ctx.waitUntil(job.catch((e) => console.error("cron", event.cron, (e as Error).message)));
   },
 };

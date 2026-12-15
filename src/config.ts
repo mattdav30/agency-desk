@@ -58,9 +58,9 @@ export const config = {
   // Cron times live in wrangler.jsonc (UTC). Brisbane is UTC+10 all year.
   //   */5 * * * *     site checks
   //   */15 * * * *    platform status
-  //   50 20 * * 0-4   news radar, 6:50am Brisbane on weekdays
-  //   0 21 * * 0-4    morning digest, 7:00am Brisbane on weekdays
-  newsCron: "50 20 * * 0-4",
+  //   50 20 * * SUN-THU   news radar, 6:50am Brisbane on weekdays
+  //   0 21 * * SUN-THU    morning digest, 7:00am Brisbane on weekdays
+  newsCron: "50 20 * * SUN-THU",
   // News comes from Google News RSS search, which is free and needs no key.
   newsFeed: "https://news.google.com/rss/search?hl=en-AU&gl=AU&ceid=AU:en&q=",
   newsMaxPicks: 6,

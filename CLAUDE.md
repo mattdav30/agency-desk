@@ -54,7 +54,7 @@ Matt is very busy. These rules override anything older.
 
 ## Phases
 
-0 Setup. 1 Home screen with sample data. 2 Clients, tasks and reports. 3 Ad spend (CSV upload, R2). 4 Jarvis and multi model AI through OpenRouter, spend cap, `ai_usage` logging. 5 News radar (weekday cron `50 20 * * 0-4` UTC), plus site watch, platform status, the Needs you card and the morning digest (see below). 5.5 Agency Desk connector (MCP server with OAuth). 6 Inbox (Gmail and Outlook, plan with Matt first). 7 Phone app.
+0 Setup. 1 Home screen with sample data. 2 Clients, tasks and reports. 3 Ad spend (CSV upload, R2). 4 Jarvis and multi model AI through OpenRouter, spend cap, `ai_usage` logging. 5 News radar (weekday cron `50 20 * * SUN-THU` UTC), plus site watch, platform status, the Needs you card and the morning digest (see below). 5.5 Agency Desk connector (MCP server with OAuth). 6 Inbox (Gmail and Outlook, plan with Matt first). 7 Phone app.
 
 ### Phase 5 extras and Phase 5.5 (agreed, full detail in the brief)
 
@@ -82,7 +82,7 @@ Status: Phases 0, 1, 1.5, 2, 3 and 4 done and approved. Phase 5 (news radar, sit
 
 ## Phase 5 (live)
 
-- Crons in `wrangler.jsonc`: `*/5` site checks, `*/15` platform status, `50 20 * * 0-4` news, `0 21 * * 0-4` digest (7am Brisbane). `scheduled()` in `src/worker/index.ts` dispatches by cron string, so keep them in sync with `config.ts`.
+- Crons in `wrangler.jsonc`: `*/5` site checks, `*/15` platform status, `50 20 * * SUN-THU` news, `0 21 * * SUN-THU` digest (7am Brisbane). `scheduled()` in `src/worker/index.ts` dispatches by cron string, so keep them in sync with `config.ts`.
 - `src/worker/watch.ts` sites and platform status (tolerant RSS, Atom and JSON parsing; probe results saved in KV key `platform:<key>`), `news.ts` (Google News RSS plus AI picks through `aiComplete`), `needs.ts` (Needs you list, digest, posting rhythm), `mail.ts` (Email Routing via the `EMAIL` binding; skipped quietly until `ALERT_EMAIL` and `ALERT_FROM` exist).
 - Agency Desk checks itself by querying D1, because a Worker cannot fetch its own workers.dev address.
 - Watch page: `src/web/pages/Watch.tsx`. Needs you card and live news: `Overview.tsx`.
