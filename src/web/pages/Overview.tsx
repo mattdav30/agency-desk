@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { config } from "../../config";
 import { Icon } from "../icons";
@@ -6,27 +6,33 @@ import { useApp } from "../ctx";
 import { Bar, Card, CountUp, Reveal } from "../ui";
 import { HeroField } from "../HeroField";
 import { MemoryMap } from "../MemoryMap";
-import { emails, news as seedNews, newsTopics as seedTopics } from "../seed";
+import { emails } from "../seed";
+import { api, type NewsData, type NewsItem } from "../api";
 import { PaceCell } from "./AdSpend";
 import { TaskForm } from "../forms";
 import { TaskList } from "../tasklist";
 import { dueLabel, greeting, money, monthName, symbol } from "../util";
-import { href } from "../hooks";
+import { href, type RouteName } from "../hooks";
 
 const stateLabel = { on: "On", setup: "Needs setup", missing: "Missing" } as const;
 type Conn = { name: string; state: keyof typeof stateLabel; note: string; hint: string };
 
 export function Overview() {
   const now = useMemo(() => new Date(), []);
-  const { tasks, clients, reports, today, ready, notify, openChat, ads, ai, ollama, setClaudeWeekly } = useApp();
+  const { tasks, clients, reports, today, ready, notify, openChat, ads, ai, ollama, setClaudeWeekly, needs, needsEmail, refreshNeeds } = useApp();
   const [editingUsage, setEditingUsage] = useState(false);
   const [usageDraft, setUsageDraft] = useState("");
   const [adding, setAdding] = useState(false);
-  const [topics, setTopics] = useState(seedTopics);
-  const [topic, setTopic] = useState(seedTopics[0]);
+  const [newsData, setNewsData] = useState<NewsData | null>(null);
+  const [topicId, setTopicId] = useState<number | null>(null);
   const [addingTopic, setAddingTopic] = useState(false);
   const [topicDraft, setTopicDraft] = useState("");
-  const [saved, setSaved] = useState<Set<number>>(new Set());
+  const [running, setRunning] = useState(false);
+  const [drafting, setDrafting] = useState<number | null>(null);
+  const loadNews = useCallback(async () => { try { setNewsData(await api<NewsData>("/news")); } catch { /* card shows its loading note */ } }, []);
+  useEffect(() => { loadNews(); }, [loadNews]);
+  const topics = newsData?.topics ?? [];
+  const topic = topics.find((t) => t.id === topicId) ?? topics[0];
 
   const open = tasks.filter((t) => !t.done).length;
   const dueToday = reports.filter((r) => r.days === 0 && !r.doneToday).length;
@@ -52,17 +58,34 @@ export function Overview() {
     if (await setClaudeWeekly(v === "" ? null : Number(v))) { setEditingUsage(false); notify(v === "" ? "Usage number cleared." : "Usage saved."); }
   };
 
-  const submitTopic = (e: FormEvent) => {
+  const submitTopic = async (e: FormEvent) => {
     e.preventDefault();
     const t = topicDraft.trim();
-    if (t && !topics.includes(t)) { setTopics([...topics, t]); setTopic(t); notify(`${t} added as a chip. Topics are saved and searched daily from Phase 5.`); }
+    if (t) {
+      try { const d = await api<NewsData>("/news/topics", "POST", { name: t }); setNewsData(d); setTopicId(d.topics.find((x) => x.name === t)?.id ?? null); notify(`${t} added. It joins the next daily search, or press Run now.`); }
+      catch (err) { notify((err as Error).message); }
+    }
     setTopicDraft(""); setAddingTopic(false);
   };
-  const toggleSave = (id: number) => {
-    setSaved((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
-    notify(saved.has(id) ? "Removed from saved." : "Marked as saved on this page. Saving to your account arrives in Phase 5.");
+  const runNow = async () => {
+    setRunning(true);
+    try {
+      const d = await api<NewsData & { saved: number; ai: boolean; note: string }>("/news/run", "POST");
+      setNewsData(d); refreshNeeds();
+      notify(d.saved ? `${d.saved} new ${d.saved === 1 ? "story" : "stories"} saved.${d.ai ? "" : " Post ideas start once the OpenRouter key is added."}` : d.note || "No new stories right now.");
+    } catch (err) { notify((err as Error).message); } finally { setRunning(false); }
   };
-  const stories = topic === seedTopics[0] ? seedNews : [];
+  const toggleSave = async (n: NewsItem) => {
+    setNewsData((d) => d && { ...d, items: d.items.map((x) => (x.id === n.id ? { ...x, saved: !n.saved } : x)) });
+    try { await api(`/news/items/${n.id}`, "PATCH", { saved: !n.saved }); notify(n.saved ? "Removed from saved." : "Saved."); }
+    catch { loadNews(); notify("That save needs another try."); }
+  };
+  const draftPost = async (n: NewsItem) => {
+    setDrafting(n.id);
+    try { const r = await api<{ draft: string }>(`/news/items/${n.id}/draft`, "POST"); setNewsData((d) => d && { ...d, items: d.items.map((x) => (x.id === n.id ? { ...x, draft: r.draft } : x)) }); }
+    catch (err) { notify((err as Error).message); } finally { setDrafting(null); }
+  };
+  const stories = newsData ? newsData.items.filter((i) => i.topicId === topic?.id) : [];
 
   return (
     <>
@@ -75,8 +98,28 @@ export function Overview() {
             <CountUp to={open} /> open tasks, <CountUp to={dueToday} /> {dueToday === 1 ? "report" : "reports"} due today and <CountUp to={waiting} /> waiting emails.
           </p>
         </Reveal>
-        <Reveal delay={0.3}><p className="sample">Clients, tasks, reports and ad spend come from your saved data. News and email show sample data until their phases.</p></Reveal>
+        <Reveal delay={0.3}><p className="sample">Clients, tasks, reports, ad spend, news and site watch come from your saved data. Email shows sample data until Phase 6.</p></Reveal>
       </section>
+
+      {needs.length > 0 && (
+        <Reveal className="needs-wrap">
+          <section className="needs" aria-label="Needs you">
+            <header><h2><Icon name="alert" size={18} />Needs you</h2><span className="label">{needs.length} {needs.length === 1 ? "item" : "items"}</span></header>
+            <ul>
+              {needs.map((n) => (
+                <li key={n.id} className={n.kind}>
+                  <a href={href((n.link === "watch" ? "watch" : "overview") as RouteName)}>
+                    <strong>{n.title}</strong>
+                    <span className="muted">{n.detail}</span>
+                  </a>
+                  {n.fix && <p className="fix"><span className="label">Fix</span>{n.fix}</p>}
+                </li>
+              ))}
+            </ul>
+            {!needsEmail && <p className="note">Email alerts and the morning digest stay in the app until email is set up. The step is listed above.</p>}
+          </section>
+        </Reveal>
+      )}
 
       <div className="grid">
         <Card title="AI models" label="This month" delay={0}>
@@ -168,7 +211,7 @@ export function Overview() {
 
         <Card title="News radar" label="Weekdays 6:50 am" className="wide" delay={0.05}>
           <div className="topics">
-            {topics.map((t) => <button key={t} className={`pill ${topic === t ? "active" : ""}`} onClick={() => setTopic(t)}>{t}</button>)}
+            {topics.map((t) => <button key={t.id} className={`pill ${topic?.id === t.id ? "active" : ""}`} onClick={() => setTopicId(t.id)}>{t.name}</button>)}
             {addingTopic ? (
               <form className="inline-form" onSubmit={submitTopic}>
                 <input autoFocus value={topicDraft} onChange={(e) => setTopicDraft(e.target.value)} placeholder="Topic name" aria-label="Topic name" />
@@ -177,26 +220,28 @@ export function Overview() {
             ) : (
               <button className="pill ghost" onClick={() => setAddingTopic(true)}><Icon name="plus" size={14} />Add topic</button>
             )}
-            <button className="pill ghost" onClick={() => notify("Run now starts the live news search in Phase 5.")}>Run now</button>
+            <button className="pill ghost" onClick={runNow} disabled={running}>{running ? "Searching" : "Run now"}</button>
           </div>
+          {newsData?.lastRun && <p className="note">Last search {new Date(newsData.lastRun.at).toLocaleString("en-AU", { timeZone: "Australia/Brisbane", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true })}. Stories come from Google News.{!newsData.lastRun.ai && " Post ideas start once the OpenRouter key is added."}</p>}
           {stories.length ? (
             <div className="stories">
               {stories.map((n, i) => (
                 <Reveal key={n.id} as="article" className="story" delay={i * 0.1}>
-                  <div className="meta"><span className="tag">{n.tag}</span><span className="label">{n.source} · {n.time}</span></div>
+                  <div className="meta"><span className="tag">{n.tag}</span><span className="label">{n.source}{n.publishedAt ? ` · ${new Date(n.publishedAt).toLocaleTimeString("en-AU", { timeZone: "Australia/Brisbane", hour: "numeric", minute: "2-digit", hour12: true })}` : ""}</span></div>
                   <h3>{n.headline}</h3>
                   <p className="flag">{n.stat}</p>
-                  <p className="idea"><span className="label">{n.format}</span>{n.idea}</p>
+                  {n.idea ? <p className="idea"><span className="label">{n.format ?? "Post"}</span>{n.idea}</p> : <p className="idea"><span className="label">Post idea</span>Arrives once the OpenRouter key is added.</p>}
+                  {n.draft && <p className="draft">{n.draft}</p>}
                   <div className="actions">
-                    <button className="btn small amber" onClick={() => notify("Draft post arrives in Phase 5. Jarvis will write a bold headline under 10 words and a blurb under 40 words.")}><Icon name="pen" size={14} />Draft post</button>
-                    <button className={`btn small ${saved.has(n.id) ? "on" : ""}`} aria-pressed={saved.has(n.id)} onClick={() => toggleSave(n.id)}><Icon name="bookmark" size={14} filled={saved.has(n.id)} />{saved.has(n.id) ? "Saved" : "Save"}</button>
-                    <button className="btn small" onClick={() => notify("Read opens the real article once live stories arrive in Phase 5.")}><Icon name="arrow" size={14} />Read</button>
+                    <button className="btn small amber" onClick={() => draftPost(n)} disabled={drafting === n.id}><Icon name="pen" size={14} />{drafting === n.id ? "Writing" : n.draft ? "Redraft" : "Draft post"}</button>
+                    <button className={`btn small ${n.saved ? "on" : ""}`} aria-pressed={n.saved} onClick={() => toggleSave(n)}><Icon name="bookmark" size={14} filled={n.saved} />{n.saved ? "Saved" : "Save"}</button>
+                    {n.url && <a className="btn small" href={n.url} target="_blank" rel="noreferrer"><Icon name="arrow" size={14} />Read</a>}
                   </div>
                 </Reveal>
               ))}
             </div>
           ) : (
-            <p className="soon"><span className="label">Coming in Phase 5</span>{topic} gets its first stories when the daily news search goes live.</p>
+            <p className="soon"><span className="label">{newsData ? "No stories yet" : "Loading"}</span>{newsData ? `${topic?.name ?? "This topic"} gets stories at 6:50 am on weekdays. Press Run now to search straight away.` : "Fetching your topics."}</p>
           )}
         </Card>
 

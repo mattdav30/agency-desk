@@ -42,7 +42,7 @@ export function pickModel(choice: string, message: string): { model: string; tas
 
 // ---------- context from D1 ----------
 
-const RULES = [
+export const RULES = [
   "You are Jarvis, the assistant inside Agency Desk, Matt's personal agency workspace. Answer from the data below.",
   "Use only figures that appear in the data. When a figure is missing or unclear, say so and name what Matt should check.",
   "Money is in each client's own currency. Never convert between currencies.",
@@ -215,3 +215,34 @@ ai.post("/chat", async (c) => {
   ]);
   return c.json({ reply, model, label: labelFor(model), task, costUsd: cost, spentUsd: spent + cost, capUsd: cap, switched });
 });
+
+/**
+ * One shot model call for background jobs (news picks, post drafts).
+ * Follows the same monthly cap and writes the same ai_usage row as chat.
+ */
+export async function aiComplete(env: Env, task: Task, system: string, user: string): Promise<string> {
+  if (!env.OPENROUTER_API_KEY) throw new Error("OpenRouter needs its key before this can run.");
+  const db = env.DB, cap = config.monthlySpendCapUsd;
+  let model: string = config.routing.tiers[task];
+  const spent = await spentThisMonth(db);
+  const tokensIn = Math.ceil((system.length + user.length) / 3.5);
+  const worst = (m: string) => estimate(m, tokensIn, config.maxReplyTokens);
+  if (spent >= cap) throw new Error(`The monthly AI limit of US$${cap} is reached.`);
+  if (spent + worst(model) > cap) {
+    if (spent + worst(config.routing.cheapest) > cap) throw new Error(`The monthly AI limit of US$${cap} is nearly reached.`);
+    model = config.routing.cheapest;
+  }
+  const messages = [{ role: "system", content: system }, { role: "user", content: user }];
+  let out = await callOpenRouter(env, model, messages).catch(() => null);
+  if ((!out || out.res.status >= 500 || out.res.status === 429) && model !== config.routing.fallback && spent + worst(config.routing.fallback) <= cap) {
+    model = config.routing.fallback;
+    out = await callOpenRouter(env, model, messages).catch(() => null);
+  }
+  const text = out?.json?.choices?.[0]?.message?.content;
+  if (!out || !out.res.ok || typeof text !== "string" || !text.trim()) throw new Error("The model could not answer just now.");
+  const tin = Number(out.json.usage?.prompt_tokens) || tokensIn;
+  const tout = Number(out.json.usage?.completion_tokens) || Math.ceil(text.length / 3.5);
+  const cost = out.json.usage?.cost !== undefined && Number.isFinite(Number(out.json.usage.cost)) ? Number(out.json.usage.cost) : estimate(model, tin, tout);
+  await db.prepare("insert into ai_usage (model, tokens_in, tokens_out, cost_usd, task) values (?, ?, ?, ?, ?)").bind(model, tin, tout, cost, task).run();
+  return tidy(text);
+}

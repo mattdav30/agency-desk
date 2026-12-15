@@ -54,7 +54,7 @@ Matt is very busy. These rules override anything older.
 
 ## Phases
 
-0 Setup. 1 Home screen with sample data. 2 Clients, tasks and reports. 3 Ad spend (CSV upload, R2). 4 Jarvis and multi model AI through OpenRouter, spend cap, `ai_usage` logging. 5 News radar (weekday cron `50 20 * * 0-4` UTC), plus site watch, platform status, the Needs you card and the morning digest (see below). 5.5 Agency Desk connector (MCP server with OAuth). 6 Inbox (Gmail and Outlook, plan with Matt first). 7 Phone app.
+0 Setup. 1 Home screen with sample data. 2 Clients, tasks and reports. 3 Ad spend (CSV upload, R2). 4 Jarvis and multi model AI through OpenRouter, spend cap, `ai_usage` logging. 5 News radar (weekday cron `50 20 * * SUN-THU` UTC), plus site watch, platform status, the Needs you card and the morning digest (see below). 5.5 Agency Desk connector (MCP server with OAuth). 6 Inbox (Gmail and Outlook, plan with Matt first). 7 Phone app.
 
 ### Phase 5 extras and Phase 5.5 (agreed, full detail in the brief)
 
@@ -64,7 +64,7 @@ Matt is very busy. These rules override anything older.
 - Morning digest email at 7am Brisbane on weekdays covering everything in the Needs you card.
 - Phase 5.5: MCP server on the same Worker. Read clients, tasks, reports due, ad spend, news items, site status, platform status. Write access limited to adding tasks and notes. OAuth so only Matt's account can use it. Works for Claude, Claude Duet and ChatGPT. Check Matt's ChatGPT plan allows custom connectors before building and tell him.
 
-Status: Phases 0, 1, 1.5, 2, 3 and 4 done. Phase 4 (Jarvis and multi model AI) awaits Matt's check on the live site. It needs the OpenRouter key as a Worker secret (`OPENROUTER_API_KEY`); until then Jarvis answers the basics from saved data. Next is Phase 5 once Matt says Phase 4 is good. Phase 5.5 needs Matt's ChatGPT plan checked first.
+Status: Phases 0, 1, 1.5, 2, 3 and 4 done and approved. Phase 5 (news radar, site watch, platform status, Needs you card, morning digest) is built and awaits Matt's check on the live site. Still pending from Matt: the OpenRouter key (`OPENROUTER_API_KEY`), email setup (`ALERT_EMAIL`, `ALERT_FROM` secrets plus Email Routing on his domain), the Wedding RSVP and Dunellan Lodge site addresses, and his ChatGPT plan (needed before Phase 5.5).
 
 ## Commands
 
@@ -79,6 +79,13 @@ Status: Phases 0, 1, 1.5, 2, 3 and 4 done. Phase 4 (Jarvis and multi model AI) a
 - Ollama runs in the browser (the Worker cannot reach localhost). The browser asks it directly, then logs the exchange at cost 0.
 - Routing tiers, prices, cap, fallback and Ollama URL all live in `src/config.ts`. Premium models stay out of Auto so the US$10 cap lasts.
 - Tested against a mock OpenRouter (`OPENROUTER_BASE_URL` var is for tests only). Not yet tested against the real service because the key is pending.
+
+## Phase 5 (live)
+
+- Crons in `wrangler.jsonc`: `*/5` site checks, `*/15` platform status, `50 20 * * SUN-THU` news, `0 21 * * SUN-THU` digest (7am Brisbane). `scheduled()` in `src/worker/index.ts` dispatches by cron string, so keep them in sync with `config.ts`.
+- `src/worker/watch.ts` sites and platform status (tolerant RSS, Atom and JSON parsing; probe results saved in KV key `platform:<key>`), `news.ts` (Google News RSS plus AI picks through `aiComplete`), `needs.ts` (Needs you list, digest, posting rhythm), `mail.ts` (Email Routing via the `EMAIL` binding; skipped quietly until `ALERT_EMAIL` and `ALERT_FROM` exist).
+- Agency Desk checks itself by querying D1, because a Worker cannot fetch its own workers.dev address.
+- Watch page: `src/web/pages/Watch.tsx`. Needs you card and live news: `Overview.tsx`.
 
 ## Front end structure (Phase 1.5)
 

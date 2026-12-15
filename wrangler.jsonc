@@ -22,5 +22,11 @@
   ],
   "kv_namespaces": [
     { "binding": "KV", "id": "438baa772aba445193ac9a8283593cc0" }
+  ],
+  "triggers": {
+    "crons": ["*/5 * * * *", "*/15 * * * *", "50 20 * * SUN-THU", "0 21 * * SUN-THU"]
+  },
+  "send_email": [
+    { "name": "EMAIL" }
   ]
 }

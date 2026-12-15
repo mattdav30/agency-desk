@@ -48,3 +48,18 @@ export type AiStatus = {
 };
 export type ChatMsg = { id: number; role: "user" | "assistant"; content: string; model: string | null; label: string | null };
 export type ChatReply = { reply: string; model: string; label: string; task: string; costUsd: number; spentUsd: number; capUsd: number; switched: boolean };
+
+export type SiteInfo = {
+  id: number; name: string; url: string; clientId: number | null; client: string; kind: string;
+  status: "up" | "down" | "unknown" | "needs_url"; since: string | null; uptime: number | null; checks: number;
+  lastCheck: { ok: boolean; httpStatus: number | null; ms: number | null; note: string | null; at: string | null } | null;
+  lastOutage: { startedAt: string | null; endedAt: string | null } | null;
+};
+export type PlatformInfo = {
+  key: string; name: string; page: string; checked: string | null; reachable: boolean | null; note: string;
+  issues: { id: number; title: string; part: string; startedAt: string | null; endedAt: string | null; url: string | null; active: boolean }[];
+};
+export type Need = { id: string; kind: "site" | "platform" | "connector" | "news" | "post"; title: string; detail: string; fix?: string; expires?: string; link: string };
+export type Rhythm = { id: number; name: string; clientId: number | null; client: string; everyDays: number; lastPosted: string | null; nextDue: string; daysOver: number; due: boolean };
+export type NewsItem = { id: number; topicId: number; tag: string; source: string; publishedAt: string | null; headline: string; stat: string; idea: string | null; format: string | null; url: string | null; saved: boolean; draft: string | null; runDate: string };
+export type NewsData = { topics: { id: number; name: string }[]; items: NewsItem[]; lastRun: { at: string; saved: number; ai: boolean; note: string } | null };
