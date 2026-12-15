@@ -15,7 +15,10 @@ export async function api<T>(path: string, method = "GET", data?: unknown): Prom
     body: data === undefined ? undefined : JSON.stringify(data),
   });
   const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((json as { error?: string }).error ?? "Something went wrong. Try again.");
+  if (!res.ok) {
+    const j = json as { error?: string; code?: string };
+    throw Object.assign(new Error(j.error ?? "Something went wrong. Try again."), { code: j.code });
+  }
   return json as T;
 }
 
@@ -32,6 +35,16 @@ export type Ads = {
 export async function upload<T>(path: string, form: FormData): Promise<T> {
   const res = await fetch(`/api${path}`, { method: "POST", body: form });
   const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((json as { error?: string }).error ?? "Something went wrong. Try again.");
+  if (!res.ok) {
+    const j = json as { error?: string; code?: string };
+    throw Object.assign(new Error(j.error ?? "Something went wrong. Try again."), { code: j.code });
+  }
   return json as T;
 }
+
+export type AiStatus = {
+  configured: boolean; capUsd: number; spentUsd: number; month: string; claudeWeeklyUsage: number | null;
+  byModel: { model: string; label: string; calls: number; cost: number }[];
+};
+export type ChatMsg = { id: number; role: "user" | "assistant"; content: string; model: string | null; label: string | null };
+export type ChatReply = { reply: string; model: string; label: string; task: string; costUsd: number; spentUsd: number; capUsd: number; switched: boolean };

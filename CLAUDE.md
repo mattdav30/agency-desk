@@ -64,7 +64,7 @@ Matt is very busy. These rules override anything older.
 - Morning digest email at 7am Brisbane on weekdays covering everything in the Needs you card.
 - Phase 5.5: MCP server on the same Worker. Read clients, tasks, reports due, ad spend, news items, site status, platform status. Write access limited to adding tasks and notes. OAuth so only Matt's account can use it. Works for Claude, Claude Duet and ChatGPT. Check Matt's ChatGPT plan allows custom connectors before building and tell him.
 
-Status: Phases 0, 1, 1.5, 2 and 3 done. Phase 3 (ad spend) awaits Matt's check on the live site. Next is Phase 4 (Jarvis and multi model AI), once Matt says Phase 3 is good.
+Status: Phases 0, 1, 1.5, 2, 3 and 4 done. Phase 4 (Jarvis and multi model AI) awaits Matt's check on the live site. It needs the OpenRouter key as a Worker secret (`OPENROUTER_API_KEY`); until then Jarvis answers the basics from saved data. Next is Phase 5 once Matt says Phase 4 is good. Phase 5.5 needs Matt's ChatGPT plan checked first.
 
 ## Commands
 
@@ -72,6 +72,13 @@ Status: Phases 0, 1, 1.5, 2 and 3 done. Phase 3 (ad spend) awaits Matt's check o
 - `npm run db:migrate:remote` applies D1 migrations to the live database.
 - Ad spend is live: `src/shared/ads.ts` reads exports (UTF 16 and UTF 8 CSV, TSV, XLSX), guesses columns, detects LinkedIn and Meta, and splits ranges across months. API in `src/worker/ads.ts`. Raw files go to R2 (`FILES` binding, bucket `agency-desk-files`). Column mappings and account to client matches are remembered in `column_mappings` and `settings`. Each client has one currency and amounts are never converted. A newer upload replaces earlier rows from the same source and client on the same dates.
 - Clients, tasks and reports are live in D1 (`/api/state` plus CRUD routes in `src/worker/index.ts`, schedule maths in `src/shared/schedule.ts`). News and email still use sample data in `src/web/seed.ts` until their phases.
+
+## Jarvis and AI (Phase 4, live)
+
+- `src/worker/ai.ts`: `POST /api/chat` (Auto routing by task type, cap check, near cap switch to the cheapest model, one retry on the fallback model, logging to `ai_usage`), `GET /api/ai/status`, chat history in `chat_messages`, `GET /api/ai/context` and `POST /api/chat/log` for Ollama.
+- Ollama runs in the browser (the Worker cannot reach localhost). The browser asks it directly, then logs the exchange at cost 0.
+- Routing tiers, prices, cap, fallback and Ollama URL all live in `src/config.ts`. Premium models stay out of Auto so the US$10 cap lasts.
+- Tested against a mock OpenRouter (`OPENROUTER_BASE_URL` var is for tests only). Not yet tested against the real service because the key is pending.
 
 ## Front end structure (Phase 1.5)
 

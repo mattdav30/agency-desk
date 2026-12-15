@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { api, type Ads, type Client, type Report, type State, type Task } from "./api";
+import { config } from "../config";
+import { api, type AiStatus, type Ads, type Client, type Report, type State, type Task } from "./api";
 
 export type { Client, Report, Task } from "./api";
 export type ClientInput = { name: string; channels: string; note: string; currency: string };
@@ -15,6 +16,10 @@ type Ctx = {
   reports: Report[];
   ads: Ads | null;
   refreshAds: () => Promise<void>;
+  ai: AiStatus | null;
+  refreshAi: () => Promise<void>;
+  setClaudeWeekly: (value: number | null) => Promise<boolean>;
+  ollama: { online: boolean; models: string[] };
   toggleTask: (id: number) => Promise<void>;
   addTask: (input: TaskInput) => Promise<boolean>;
   updateTask: (id: number, input: TaskInput) => Promise<boolean>;
@@ -44,6 +49,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<State>({ today: "", clients: [], tasks: [], reports: [] });
   const [ready, setReady] = useState(false);
   const [ads, setAds] = useState<Ads | null>(null);
+  const [ai, setAi] = useState<AiStatus | null>(null);
+  const [ollama, setOllama] = useState<{ online: boolean; models: string[] }>({ online: false, models: [] });
   const [toasts, setToasts] = useState<{ id: number; text: string }[]>([]);
   const [chatOpen, setChatOpen] = useState(false);
   const [chatPrefill, setChatPrefill] = useState("");
@@ -67,6 +74,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
   useEffect(() => { refreshAds(); }, [refreshAds]);
 
+  const refreshAi = useCallback(async () => {
+    try { setAi(await api<AiStatus>("/ai/status")); } catch { /* the cards show a setup note */ }
+  }, []);
+  useEffect(() => { refreshAi(); }, [refreshAi]);
+
+  // Ollama lives on Matt's own PC, so only the browser can see it.
+  useEffect(() => {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 1500);
+    fetch(`${config.ollamaUrl}/api/tags`, { signal: ctl.signal })
+      .then((r) => r.json() as Promise<{ models?: { name: string }[] }>)
+      .then((d) => setOllama({ online: true, models: (d.models ?? []).map((m) => m.name) }))
+      .catch(() => setOllama({ online: false, models: [] }))
+      .finally(() => clearTimeout(t));
+    return () => { clearTimeout(t); ctl.abort(); };
+  }, []);
+
   const set = (patch: Partial<State>) => setData((d) => ({ ...d, ...patch }));
 
   // Run a save. On a problem, show the message and return the fallback.
@@ -75,8 +99,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }
 
   const value: Ctx = {
-    ready, today: data.today, clients: data.clients, tasks: data.tasks, reports: data.reports, ads, refreshAds,
+    ai, refreshAi, ollama, ready, today: data.today, clients: data.clients, tasks: data.tasks, reports: data.reports, ads, refreshAds,
     notify, chatOpen, chatPrefill, model, setModel,
+
+    setClaudeWeekly: (value) => attempt(async () => {
+      await api("/settings/claude-weekly", "PUT", { value });
+      await refreshAi();
+      return true;
+    }, false),
 
     toggleTask: async (id) => {
       const cur = data.tasks.find((t) => t.id === id);

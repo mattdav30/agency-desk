@@ -9,15 +9,50 @@ export const config = {
   // Hard monthly cap on paid AI calls, in US dollars.
   monthlySpendCapUsd: 10,
 
-  // Filled in during Phase 4.
-  // Picker options. Model ids are placeholders until Phase 4.
+  // Hours ahead of UTC for the timezone above. Brisbane has no daylight saving.
+  utcOffsetHours: 10,
+
+  // ---- Jarvis and models (Phase 4) ----
+  // Every paid call goes through OpenRouter with one key (the OPENROUTER_API_KEY secret).
+  // Defaults chosen on 15 Dec 2026 from live OpenRouter prices. Change any id here.
+  // Prices are US$ per million tokens and only used to estimate a cost when OpenRouter sends none.
   models: [
     { id: "auto", label: "Auto" },
-    { id: "claude", label: "Claude" },
-    { id: "gpt6", label: "GPT 6" },
+    { id: "claude", label: "Claude", openrouter: "anthropic/claude-sonnet-5.5" },
+    { id: "gpt6", label: "GPT 6", openrouter: "openai/gpt-6.2-sol" },
     { id: "ollama", label: "Ollama local" },
-  ] as { id: string; label: string }[],
-  routing: {} as Record<string, string>,
+  ] as { id: string; label: string; openrouter?: string }[],
+
+  prices: {
+    "anthropic/claude-haiku-5.5": { in: 0.1, out: 0.5 },
+    "anthropic/claude-sonnet-5.5": { in: 2, out: 10 },
+    "openai/gpt-6.2-sol": { in: 2, out: 10 },
+    "deepseek/deepseek-v4.1-flash": { in: 0.05, out: 0.48 },
+  } as Record<string, { in: number; out: number }>,
+
+  // Auto mode picks a model by task type. The first rule that matches the question wins.
+  routing: {
+    tiers: {
+      quick: "anthropic/claude-haiku-5.5",      // short lookups: what is due, how is X pacing
+      write: "anthropic/claude-sonnet-5.5",     // drafts, captions, emails, rewrites
+      analysis: "openai/gpt-6.2-sol",           // comparing, explaining and planning with numbers
+      general: "anthropic/claude-sonnet-5.5",   // everything else
+    },
+    rules: [
+      { task: "write", words: ["write", "draft", "caption", "headline", "email", "reply", "rewrite", "post", "blurb", "summary for", "report for"] },
+      { task: "analysis", words: ["why", "compare", "analyse", "analyze", "explain", "plan", "strategy", "recommend", "forecast", "trend", "best way", "should i"] },
+      { task: "quick", words: ["what is due", "what's due", "due today", "due this", "how is", "how much", "pacing", "pace", "spent", "budget", "list", "show", "when"] },
+    ],
+    // Questions of this many words or fewer count as quick when no rule matched.
+    quickMaxWords: 8,
+    // A second model to try when the first one fails at the provider.
+    fallback: "deepseek/deepseek-v4.1-flash",
+    // When the month nears the cap, calls move to this model so Jarvis keeps answering.
+    cheapest: "anthropic/claude-haiku-5.5",
+  },
+  maxReplyTokens: 1000,
+  historyMessages: 10,
+  ollamaUrl: "http://localhost:11434",
 
   // Filled in during Phase 5. Cron lives in wrangler.jsonc.
   newsTopics: [] as string[],

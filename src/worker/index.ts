@@ -1,14 +1,18 @@
 import { Hono } from "hono";
 import { config } from "../config";
 import { ads } from "./ads";
+import { ai } from "./ai";
 import { CURRENCIES } from "../shared/ads";
-import { describeSchedule, diffDays, nextDue, todayIn, timeLabel, type Frequency } from "../shared/schedule";
+import { todayIn, type Frequency } from "../shared/schedule";
+import { loadReport, loadState, shapeTask, taskSql, type ReportRow, type TaskRow } from "./data";
 
 export type Env = {
   ASSETS: Fetcher;
   DB: D1Database;
   KV: KVNamespace;
   FILES: R2Bucket;
+  OPENROUTER_API_KEY?: string; // Worker secret, set with wrangler secret put
+  OPENROUTER_BASE_URL?: string; // only for tests
 };
 
 const app = new Hono<{ Bindings: Env }>();
@@ -31,66 +35,10 @@ async function body(c: any): Promise<Record<string, unknown>> {
   try { const b = await c.req.json(); return b && typeof b === "object" ? b : {}; } catch { return {}; }
 }
 
-type ClientRow = { id: number; name: string; channels: string; note: string; currency: string; active: number };
 const currencyOr = (v: unknown, fallback: string) => (typeof v === "string" && CURRENCIES.includes(v.toUpperCase()) ? v.toUpperCase() : fallback);
-type TaskRow = { id: number; client_id: number | null; title: string; due_date: string | null; done: number };
-type ReportRow = { id: number; client_id: number | null; client_label: string | null; name: string; frequency: Frequency; due_time: string | null; due_day: number | null };
-
-async function loadReport(db: D1Database, id: number, today: string) {
-  const r = await db.prepare("select r.*, c.name as client_name from reports r left join clients c on c.id = r.client_id where r.id = ?").bind(id).first<ReportRow & { client_name: string | null }>();
-  if (!r) return null;
-  const runs = await db.prepare("select run_date from report_runs where report_id = ? order by run_date desc limit 62").bind(id).all<{ run_date: string }>();
-  return shapeReport(r, runs.results.map((x) => x.run_date), today);
-}
-
-function shapeReport(r: ReportRow & { client_name: string | null }, runDates: string[], today: string) {
-  const s = { frequency: r.frequency, dueDay: r.due_day };
-  const due = nextDue(s, today, runDates);
-  return {
-    id: r.id,
-    name: r.name,
-    clientId: r.client_id,
-    client: r.client_name ?? r.client_label ?? "",
-    clientLabel: r.client_label ?? "",
-    frequency: r.frequency,
-    dueTime: r.due_time ?? "",
-    dueDay: r.due_day,
-    schedule: describeSchedule(s, r.due_time),
-    at: r.due_time ? timeLabel(r.due_time) : "",
-    nextDue: due,
-    days: diffDays(due, today),
-    doneToday: runDates.includes(today),
-  };
-}
-
-function shapeTask(t: TaskRow & { client_name: string | null }) {
-  return { id: t.id, title: t.title, clientId: t.client_id, client: t.client_name ?? "", dueDate: t.due_date, done: !!t.done };
-}
-
-const taskSql = "select t.*, c.name as client_name from tasks t left join clients c on c.id = t.client_id";
-
 // ---------- state ----------
 
-app.get("/api/state", async (c) => {
-  const today = todayIn(config.timezone);
-  const [clients, tasks, reports, runs] = await Promise.all([
-    c.env.DB.prepare("select * from clients where active = 1 order by id").all<ClientRow>(),
-    c.env.DB.prepare(`${taskSql} order by t.done, t.due_date is null, t.due_date, t.id`).all<TaskRow & { client_name: string | null }>(),
-    c.env.DB.prepare("select r.*, c.name as client_name from reports r left join clients c on c.id = r.client_id order by r.id").all<ReportRow & { client_name: string | null }>(),
-    c.env.DB.prepare("select report_id, run_date from report_runs where run_date >= date(?, '-70 days')").bind(today).all<{ report_id: number; run_date: string }>(),
-  ]);
-  const byReport = new Map<number, string[]>();
-  for (const r of runs.results) byReport.set(r.report_id, [...(byReport.get(r.report_id) ?? []), r.run_date]);
-  const reportList = reports.results
-    .map((r) => shapeReport(r, byReport.get(r.id) ?? [], today))
-    .sort((a, b) => a.nextDue.localeCompare(b.nextDue) || a.at.localeCompare(b.at));
-  return c.json({
-    today,
-    clients: clients.results.map((x) => ({ id: x.id, name: x.name, channels: x.channels, note: x.note, currency: x.currency })),
-    tasks: tasks.results.map(shapeTask),
-    reports: reportList,
-  });
-});
+app.get("/api/state", async (c) => c.json(await loadState(c.env.DB)));
 
 // ---------- clients ----------
 
@@ -232,6 +180,7 @@ app.post("/api/reports/:id/done", async (c) => {
 });
 
 app.route("/api", ads);
+app.route("/api", ai);
 
 app.onError((e, c) => {
   console.error(e.message);
