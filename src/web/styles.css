@@ -249,3 +249,24 @@ table.preview td { padding: 10px 12px 10px 0; font-size: 14px; }
 .import-row > span:first-child { flex: 1; min-width: 220px; overflow-wrap: anywhere; }
 .col .label { min-height: 12px; }
 td.muted, th.muted { display: table-cell; }
+
+/* Phase 4: chat and AI cards */
+.msg-wrap { display: flex; flex-direction: column; gap: 4px; max-width: 88%; }
+.msg-wrap.user { align-self: flex-end; align-items: flex-end; }
+.msg-wrap.assistant { align-self: flex-start; }
+.msg-wrap .msg { max-width: 100%; white-space: pre-wrap; }
+.msg-meta { font: 500 11px "JetBrains Mono", monospace; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 0 4px; }
+.msg.thinking { display: inline-flex; gap: 6px; align-items: center; padding: 14px 16px; }
+.msg.thinking i { width: 6px; height: 6px; border-radius: 50%; background: var(--amber); animation: think 1.2s infinite ease-in-out; }
+.msg.thinking i:nth-child(2) { animation-delay: .15s; } .msg.thinking i:nth-child(3) { animation-delay: .3s; }
+@keyframes think { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+.head-actions { display: inline-flex; align-items: center; gap: 8px; }
+.chat-live { margin-left: 10px; font-size: 11px; vertical-align: middle; }
+.big-btn { background: none; border: 0; padding: 0; color: inherit; cursor: pointer; min-height: 44px; text-align: left; }
+.add-number { margin-top: 6px; }
+.inline-edit { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
+.inline-edit input { width: 110px; min-height: 44px; }
+.mini-list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 6px; font-size: 13px; color: var(--second); }
+.mini-list li { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid var(--divider); padding-top: 6px; }
+.mini-list .mono { font: 500 12px "JetBrains Mono", monospace; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .msg.thinking i { animation: none; opacity: .7; } }

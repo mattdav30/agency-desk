@@ -21,11 +21,17 @@ function addMonths(month: string, n: number) {
 
 // ---------- reading ----------
 
-ads.get("/ads", async (c) => {
-  const db = c.env.DB;
+export async function loadAds(db: D1Database, requested?: string) {
   const today = todayIn(config.timezone);
-  const q = c.req.query("month");
-  const month = isMonth(q) ? q : today.slice(0, 7);
+  let month = isMonth(requested) ? requested : today.slice(0, 7);
+  if (!isMonth(requested)) {
+    // A new month with no spend yet shows the latest month that has data, so the page is never blank.
+    const has = await db.prepare("select 1 x from ad_spend where substr(spend_date, 1, 7) = ? limit 1").bind(month).first();
+    if (!has) {
+      const last = await db.prepare("select max(substr(spend_date, 1, 7)) m from ad_spend").first<{ m: string | null }>();
+      if (last?.m) month = last.m;
+    }
+  }
   const from = addMonths(month, -5);
 
   const [clients, spend, budgets, prior, trend, months, imports] = await Promise.all([
@@ -60,14 +66,16 @@ ads.get("/ads", async (c) => {
     .sort((a, b) => a.name.localeCompare(b.name));
 
   const all = new Set([...months.results.map((m) => m.month), today.slice(0, 7), month]);
-  return c.json({
+  return {
     month, today, expected: monthExpected(month, today),
     months: [...all].sort().reverse(),
     clients: list,
     trend: trend.results.map((t) => ({ month: t.month, currency: t.currency, total: Math.round(t.total * 100) / 100 })),
     imports: imports.results,
-  });
-});
+  };
+}
+
+ads.get("/ads", async (c) => c.json(await loadAds(c.env.DB, c.req.query("month"))));
 
 /** Saved column mappings and which client each account belongs to. */
 ads.get("/ads/mappings", async (c) => {

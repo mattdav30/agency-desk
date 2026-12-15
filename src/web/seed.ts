@@ -21,20 +21,6 @@ export const reportsDue: ReportRow[] = [
   { id: 3, name: "Monthly timesheet to boss", client: "Europe Gulf Forum", days: 5, at: "", today: false, schedule: "Monthly, month end" },
 ];
 
-export const connectors = [
-  { name: "OpenRouter", state: "setup" as const, note: "Add key in Phase 4" },
-  { name: "Gmail", state: "missing" as const, note: "Planned for Phase 6" },
-  { name: "Outlook", state: "missing" as const, note: "Planned for Phase 6" },
-  { name: "Ollama", state: "setup" as const, note: "Runs on your own PC" },
-  { name: "Cloudflare", state: "on" as const, note: "Worker, D1 and KV live" },
-];
-
-export const aiModels = {
-  claudeWeeklyUsage: 42, // percent, typed in by hand for now
-  active: ["Claude", "GPT 6", "Ollama local"],
-  spendThisMonth: 3.4,
-};
-
 export const newsTopics = ["Coal Australia"];
 
 export const news = [

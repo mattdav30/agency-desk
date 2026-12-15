@@ -6,7 +6,7 @@ import { useApp } from "../ctx";
 import { Bar, Card, CountUp, Reveal } from "../ui";
 import { HeroField } from "../HeroField";
 import { MemoryMap } from "../MemoryMap";
-import { aiModels, connectors, emails, news as seedNews, newsTopics as seedTopics } from "../seed";
+import { emails, news as seedNews, newsTopics as seedTopics } from "../seed";
 import { PaceCell } from "./AdSpend";
 import { TaskForm } from "../forms";
 import { TaskList } from "../tasklist";
@@ -14,17 +14,13 @@ import { dueLabel, greeting, money, monthName, symbol } from "../util";
 import { href } from "../hooks";
 
 const stateLabel = { on: "On", setup: "Needs setup", missing: "Missing" } as const;
-const connectorHint: Record<string, string> = {
-  OpenRouter: "OpenRouter connects in Phase 4. You will add the key with wrangler secret put.",
-  Gmail: "Gmail connects in Phase 6.",
-  Outlook: "Outlook connects in Phase 6.",
-  Ollama: "Ollama connects in Phase 4. It runs when you are on your own PC.",
-  Cloudflare: "Cloudflare is connected. The Worker, D1 and KV are live.",
-};
+type Conn = { name: string; state: keyof typeof stateLabel; note: string; hint: string };
 
 export function Overview() {
   const now = useMemo(() => new Date(), []);
-  const { tasks, clients, reports, today, ready, notify, openChat, ads } = useApp();
+  const { tasks, clients, reports, today, ready, notify, openChat, ads, ai, ollama, setClaudeWeekly } = useApp();
+  const [editingUsage, setEditingUsage] = useState(false);
+  const [usageDraft, setUsageDraft] = useState("");
   const [adding, setAdding] = useState(false);
   const [topics, setTopics] = useState(seedTopics);
   const [topic, setTopic] = useState(seedTopics[0]);
@@ -37,7 +33,24 @@ export function Overview() {
   const todays = tasks.filter((t) => (t.done ? t.dueDate === today : !t.dueDate || t.dueDate <= today));
   const upNext = tasks.filter((t) => !t.done && t.dueDate && t.dueDate > today).slice(0, 4);
   const waiting = emails.filter((e) => e.unread).length;
-  const cap = config.monthlySpendCapUsd;
+  const cap = ai?.capUsd ?? config.monthlySpendCapUsd;
+  const spent = ai?.spentUsd ?? 0;
+  const connectors: Conn[] = [
+    ai?.configured
+      ? { name: "OpenRouter", state: "on", note: "Claude, GPT 6 and Auto", hint: "OpenRouter is connected. Every call is logged against your monthly limit." }
+      : { name: "OpenRouter", state: "setup", note: "Add the API key", hint: "Create a key at openrouter.ai/keys with a US$10 limit, then run: npx wrangler secret put OPENROUTER_API_KEY" },
+    ollama.online
+      ? { name: "Ollama", state: "on", note: ollama.models[0] ?? "Running on this PC", hint: "Ollama is running on this PC. Pick it from the model list." }
+      : { name: "Ollama", state: "setup", note: "Open it on your own PC", hint: `Start Ollama on this PC, then reload. Allow this site with: OLLAMA_ORIGINS=${window.location.origin}` },
+    { name: "Gmail", state: "missing", note: "Planned for Phase 6", hint: "Gmail connects in Phase 6." },
+    { name: "Outlook", state: "missing", note: "Planned for Phase 6", hint: "Outlook connects in Phase 6." },
+    { name: "Cloudflare", state: "on", note: "Worker, D1, KV and R2 live", hint: "Cloudflare is connected. The Worker, D1, KV and R2 are live." },
+  ];
+  const saveUsage = async (e: FormEvent) => {
+    e.preventDefault();
+    const v = usageDraft.trim();
+    if (await setClaudeWeekly(v === "" ? null : Number(v))) { setEditingUsage(false); notify(v === "" ? "Usage number cleared." : "Usage saved."); }
+  };
 
   const submitTopic = (e: FormEvent) => {
     e.preventDefault();
@@ -70,22 +83,42 @@ export function Overview() {
           <div className="stat-row">
             <div>
               <span className="label">Claude weekly usage</span>
-              <div className="big"><CountUp to={aiModels.claudeWeeklyUsage} suffix="%" /></div>
+              {editingUsage ? (
+                <form className="inline-edit" onSubmit={saveUsage}>
+                  <input inputMode="decimal" autoFocus value={usageDraft} onChange={(e) => setUsageDraft(e.target.value)} placeholder="0 to 100" aria-label="Claude weekly usage percent" />
+                  <button className="pill amber small">Save</button>
+                  <button type="button" className="pill ghost small" onClick={() => setEditingUsage(false)}>Cancel</button>
+                </form>
+              ) : ai?.claudeWeeklyUsage != null ? (
+                <button className="big-btn" onClick={() => { setUsageDraft(String(ai.claudeWeeklyUsage)); setEditingUsage(true); }} aria-label="Edit Claude weekly usage">
+                  <span className="big"><CountUp to={ai.claudeWeeklyUsage} suffix="%" /></span>
+                </button>
+              ) : (
+                <button className="pill ghost small add-number" onClick={() => { setUsageDraft(""); setEditingUsage(true); }}>Add your number</button>
+              )}
             </div>
             <div>
               <span className="label">API spend</span>
-              <div className="big"><CountUp to={aiModels.spendThisMonth} prefix="US$" decimals={2} /> <small>of US${cap}</small></div>
+              <div className="big"><CountUp to={spent} prefix="US$" decimals={2} /> <small>of US${cap}</small></div>
             </div>
           </div>
-          <Bar value={aiModels.spendThisMonth / cap} />
-          <ul className="chips">{aiModels.active.map((m) => <li key={m}>{m}</li>)}</ul>
+          <Bar value={Math.min(1, spent / cap)} />
+          <ul className="chips">
+            {config.models.filter((m) => m.id !== "ollama" || ollama.online).map((m) => <li key={m.id}>{m.label}</li>)}
+          </ul>
+          {ai && ai.byModel.length > 0 && (
+            <ul className="mini-list">
+              {ai.byModel.slice(0, 4).map((m) => <li key={m.model}><span>{m.label}</span><span className="mono">{m.calls} {m.calls === 1 ? "call" : "calls"}, US${m.cost.toFixed(2)}</span></li>)}
+            </ul>
+          )}
+          {ai && !ai.configured && <p className="sample">Add the OpenRouter key to switch on live answers.</p>}
         </Card>
 
         <Card title="Connectors" delay={0.08}>
           <ul className="list">
             {connectors.map((c) => (
               <li key={c.name}>
-                <button className="row-btn" onClick={() => notify(connectorHint[c.name])}>
+                <button className="row-btn" onClick={() => notify(c.hint)}>
                   <span><strong>{c.name}</strong><span className="muted">{c.note}</span></span>
                   <span className={`status ${c.state}`}><i />{stateLabel[c.state]}</span>
                 </button>
