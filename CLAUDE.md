@@ -82,7 +82,7 @@ Status: Phases 0, 1, 1.5, 2, 3 and 4 done and approved. Phase 5 (news radar, sit
 
 ## Phase 5 (live)
 
-- Crons in `wrangler.jsonc`: `*/5` site checks, `*/15` platform status, `50 20 * * SUN-THU` news, `0 21 * * SUN-THU` digest (7am Brisbane). `scheduled()` in `src/worker/index.ts` dispatches by cron string, so keep them in sync with `config.ts`.
+- One cron in `wrangler.jsonc`: `*/5 * * * *` (the account allows five triggers, keep this the only one). `scheduled()` calls `tick()` in `src/worker/jobs.ts`, which decides what runs from the times in `config.jobs`: site watch every tick, platform status every 15 minutes, news 6:50am and digest 7:00am Brisbane on weekdays (catch up window one hour). Each job saves `job:<name>` in KV (time, ok, result). Overdue jobs show in the Needs you card and the digest. Run now: `POST /api/jobs/:name/run` (needs header `x-agency-desk: run`), or add names to the KV key `jobs:requested` and the next tick runs them.
 - `src/worker/watch.ts` sites and platform status (tolerant RSS, Atom and JSON parsing; probe results saved in KV key `platform:<key>`), `news.ts` (Google News RSS plus AI picks through `aiComplete`), `needs.ts` (Needs you list, digest, posting rhythm), `mail.ts` (Email Routing via the `EMAIL` binding; skipped quietly until `ALERT_EMAIL` and `ALERT_FROM` exist).
 - Agency Desk checks itself by querying D1, because a Worker cannot fetch its own workers.dev address.
 - Watch page: `src/web/pages/Watch.tsx`. Needs you card and live news: `Overview.tsx`.
