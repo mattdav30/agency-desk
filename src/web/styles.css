@@ -270,3 +270,29 @@ td.muted, th.muted { display: table-cell; }
 .mini-list li { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid var(--divider); padding-top: 6px; }
 .mini-list .mono { font: 500 12px "JetBrains Mono", monospace; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .msg.thinking i { animation: none; opacity: .7; } }
+
+/* Phase 5: Needs you, Watch, news */
+.needs-wrap { margin: 0 0 24px; }
+.needs { border: 1px solid rgba(242,169,59,.45); border-radius: 14px; background: var(--panel); padding: 20px 22px; }
+.needs header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.needs h2 { display: flex; align-items: center; gap: 10px; margin: 0; font: 500 20px "Space Grotesk", sans-serif; color: var(--amber); }
+.needs ul { list-style: none; margin: 0; padding: 0; }
+.needs li { border-top: 1px solid var(--divider); padding: 12px 0; }
+.needs li a { display: grid; gap: 2px; min-height: 44px; align-content: center; }
+.needs li a:hover strong { color: var(--amber); }
+.needs li.site strong, .needs li.platform strong { color: #ff8a7a; }
+.needs .fix { margin: 6px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--bg); color: var(--second); font-size: 13px; overflow-wrap: anywhere; }
+.needs .fix .label { margin-right: 8px; color: var(--amber); }
+.note { color: var(--muted); font-size: 13px; margin: 8px 0 14px; }
+.status.down { color: #ff8a7a; }
+.platforms { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px; }
+.platforms > li { border-top: 1px solid var(--divider); padding-top: 14px; }
+.platform-head { display: flex; justify-content: space-between; gap: 12px; align-items: center; flex-wrap: wrap; }
+.platforms .muted { display: block; font-size: 13px; }
+.platforms .small { font-size: 12px; margin: 4px 0 0; }
+.issue-list { list-style: none; margin: 10px 0 0; padding: 0; }
+.issue-list li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--divider); }
+.issue-list li.hot strong { color: var(--amber); }
+.row-btn.static { cursor: default; flex-wrap: wrap; gap: 12px; }
+.draft { white-space: pre-wrap; margin: 10px 0 0; padding: 12px 14px; border-radius: 12px; background: rgba(242,169,59,.08); font-size: 14px; }
+.actions a.btn { display: inline-flex; align-items: center; gap: 6px; }

@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 
-export const routes = ["overview", "clients", "ad-spend", "reports", "inbox"] as const;
+export const routes = ["overview", "clients", "ad-spend", "reports", "watch", "inbox"] as const;
 export type RouteName = (typeof routes)[number];
 export const routeLabels: Record<RouteName, string> = {
-  overview: "Overview", clients: "Clients", "ad-spend": "Ad spend", reports: "Reports", inbox: "Inbox",
+  overview: "Overview", clients: "Clients", "ad-spend": "Ad spend", reports: "Reports", watch: "Watch", inbox: "Inbox",
 };
 
 export type Route = { name: RouteName; param?: string };

@@ -15,6 +15,8 @@ const paths: Record<string, ReactNode> = {
   upload: <path d="M12 16V4M7 9l5-5 5 5M5 20h14" />,
   trash: <path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13" />,
   back: <path d="M19 12H5M11 6l-6 6 6 6" />,
+  alert: <><path d="M12 4l9 16H3z" /><path d="M12 10v4M12 17.4v.1" /></>,
+  pulse: <path d="M3 12h4l3-7 4 14 3-7h4" />,
   bookmark: <path d="M7 4h10v16l-5-4-5 4z" />,
 };
 

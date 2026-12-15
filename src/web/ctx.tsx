@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { config } from "../config";
-import { api, type AiStatus, type Ads, type Client, type Report, type State, type Task } from "./api";
+import { api, type Need, type AiStatus, type Ads, type Client, type Report, type State, type Task } from "./api";
 
 export type { Client, Report, Task } from "./api";
 export type ClientInput = { name: string; channels: string; note: string; currency: string };
@@ -17,6 +17,9 @@ type Ctx = {
   ads: Ads | null;
   refreshAds: () => Promise<void>;
   ai: AiStatus | null;
+  needs: Need[];
+  needsEmail: boolean;
+  refreshNeeds: () => Promise<void>;
   refreshAi: () => Promise<void>;
   setClaudeWeekly: (value: number | null) => Promise<boolean>;
   ollama: { online: boolean; models: string[] };
@@ -49,6 +52,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<State>({ today: "", clients: [], tasks: [], reports: [] });
   const [ready, setReady] = useState(false);
   const [ads, setAds] = useState<Ads | null>(null);
+  const [needs, setNeeds] = useState<Need[]>([]);
+  const [needsEmail, setNeedsEmail] = useState(true);
   const [ai, setAi] = useState<AiStatus | null>(null);
   const [ollama, setOllama] = useState<{ online: boolean; models: string[] }>({ online: false, models: [] });
   const [toasts, setToasts] = useState<{ id: number; text: string }[]>([]);
@@ -79,6 +84,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
   useEffect(() => { refreshAi(); }, [refreshAi]);
 
+  const refreshNeeds = useCallback(async () => {
+    try { const d = await api<{ items: Need[]; email: boolean }>("/needs"); setNeeds(d.items); setNeedsEmail(d.email); } catch { /* card stays as it was */ }
+  }, []);
+  useEffect(() => { refreshNeeds(); const t = setInterval(refreshNeeds, 120000); return () => clearInterval(t); }, [refreshNeeds]);
+
   // Ollama lives on Matt's own PC, so only the browser can see it.
   useEffect(() => {
     const ctl = new AbortController();
@@ -99,7 +109,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }
 
   const value: Ctx = {
-    ai, refreshAi, ollama, ready, today: data.today, clients: data.clients, tasks: data.tasks, reports: data.reports, ads, refreshAds,
+    ai, refreshAi, needs, needsEmail, refreshNeeds, ollama, ready, today: data.today, clients: data.clients, tasks: data.tasks, reports: data.reports, ads, refreshAds,
     notify, chatOpen, chatPrefill, model, setModel,
 
     setClaudeWeekly: (value) => attempt(async () => {

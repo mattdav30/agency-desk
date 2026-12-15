@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Icon } from "./icons";
 import { AppProvider } from "./ctx";
 import { ChatPanel, JarvisBar } from "./Jarvis";
+import { WatchPage } from "./pages/Watch";
 import { href, routeLabels, routes, useRoute } from "./hooks";
 import { Overview } from "./pages/Overview";
 import { Clients } from "./pages/Clients";
@@ -36,6 +37,7 @@ function Shell() {
             {route.name === "clients" && <Clients selected={route.param} />}
             {route.name === "ad-spend" && <AdSpendPage />}
             {route.name === "reports" && <ReportsPage />}
+            {route.name === "watch" && <WatchPage />}
             {route.name === "inbox" && <InboxPage />}
           </motion.div>
         </AnimatePresence>

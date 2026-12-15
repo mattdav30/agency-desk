@@ -2,6 +2,9 @@ import { Hono } from "hono";
 import { config } from "../config";
 import { ads } from "./ads";
 import { ai } from "./ai";
+import { watch, runSiteChecks, runPlatformStatus } from "./watch";
+import { news, runNews } from "./news";
+import { needs, sendDigest } from "./needs";
 import { CURRENCIES } from "../shared/ads";
 import { todayIn, type Frequency } from "../shared/schedule";
 import { loadReport, loadState, shapeTask, taskSql, type ReportRow, type TaskRow } from "./data";
@@ -13,6 +16,9 @@ export type Env = {
   FILES: R2Bucket;
   OPENROUTER_API_KEY?: string; // Worker secret, set with wrangler secret put
   OPENROUTER_BASE_URL?: string; // only for tests
+  EMAIL?: SendEmail; // Cloudflare Email Routing binding
+  ALERT_EMAIL?: string; // Worker secret: where alerts go (a verified address)
+  ALERT_FROM?: string; // Worker secret: sender on the Email Routing domain
 };
 
 const app = new Hono<{ Bindings: Env }>();
@@ -181,10 +187,24 @@ app.post("/api/reports/:id/done", async (c) => {
 
 app.route("/api", ads);
 app.route("/api", ai);
+app.route("/api", watch);
+app.route("/api", news);
+app.route("/api", needs);
 
 app.onError((e, c) => {
   console.error(e.message);
   return c.json({ error: "Something went wrong. Try again." }, 500);
 });
 
-export default app;
+export default {
+  fetch: app.fetch,
+  // Cron times live in wrangler.jsonc. Each one runs its own job.
+  async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext) {
+    const job =
+      event.cron === "*/5 * * * *" ? runSiteChecks(env) :
+      event.cron === "*/15 * * * *" ? runPlatformStatus(env) :
+      event.cron === config.newsCron ? runNews(env) :
+      event.cron === "0 21 * * 0-4" ? sendDigest(env) : Promise.resolve();
+    ctx.waitUntil(job.catch((e) => console.error("cron", event.cron, (e as Error).message)));
+  },
+};

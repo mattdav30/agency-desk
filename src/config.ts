@@ -54,7 +54,28 @@ export const config = {
   historyMessages: 10,
   ollamaUrl: "http://localhost:11434",
 
-  // Filled in during Phase 5. Cron lives in wrangler.jsonc.
-  newsTopics: [] as string[],
+  // ---- Phase 5 ----
+  // Cron times live in wrangler.jsonc (UTC). Brisbane is UTC+10 all year.
+  //   */5 * * * *     site checks
+  //   */15 * * * *    platform status
+  //   50 20 * * 0-4   news radar, 6:50am Brisbane on weekdays
+  //   0 21 * * 0-4    morning digest, 7:00am Brisbane on weekdays
   newsCron: "50 20 * * 0-4",
+  // News comes from Google News RSS search, which is free and needs no key.
+  newsFeed: "https://news.google.com/rss/search?hl=en-AU&gl=AU&ceid=AU:en&q=",
+  newsMaxPicks: 6,
+  newsMinPicks: 3,
+
+  // A site counts as down after this many failed checks in a row.
+  siteFailsToDown: 2,
+  siteTimeoutMs: 10000,
+
+  // Status pages. The Worker reads the first feed that answers.
+  // Meta and Google publish public pages. LinkedIn and StackAdapt are checked and reported on the Watch page.
+  platforms: [
+    { key: "meta", name: "Meta", page: "https://metastatus.com/ads-manager", feeds: ["https://metastatus.com/rss"], only: ["ads reporting", "ads delivery", "ads creation", "ads manager", "marketing api"] },
+    { key: "google", name: "Google Ads", page: "https://ads.google.com/status", feeds: ["https://ads.google.com/status/publicfeed", "https://ads.google.com/status/incidents.json"], only: [] },
+    { key: "linkedin", name: "LinkedIn", page: "https://www.linkedin-apistatus.com", feeds: [], only: [] },
+    { key: "stackadapt", name: "StackAdapt", page: "https://status.stackadapt.com", feeds: [], only: [] },
+  ] as { key: string; name: string; page: string; feeds: string[]; only: string[] }[],
 } as const;
